@@ -9,7 +9,6 @@ the employees Odoo already holds, not a discovery mechanism. Employees are
 never created, archived or deleted here; an employee the legacy system does
 not know is flagged on the record for someone to look at.
 """
-import logging
 import base64
 import binascii
 import hashlib
@@ -248,6 +247,7 @@ class HrEmployee(models.Model):
         changes = self._legacy_changes(self._legacy_employee_values(record))
         if changes:
             self.write(changes)
+        return "synced", False
 
     @api.model
     def _company_for_legacy_code(self, company_code):
