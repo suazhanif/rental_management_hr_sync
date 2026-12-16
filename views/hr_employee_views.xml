@@ -10,6 +10,8 @@
         <field name="inherit_id" ref="rental_management.hr_employee_inherit_form_view"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='employee_code']" position="after">
+                <field name="legacy_sync_company_code"
+                       placeholder="e.g. AA, B (empty = company code)"/>
                 <field name="emp_company_code" readonly="1"
                        invisible="not emp_company_code"/>
                 <field name="emp_dept_code" readonly="1"

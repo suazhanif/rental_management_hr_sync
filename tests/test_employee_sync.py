@@ -168,6 +168,16 @@ class TestLegacyEmployeeSync(TransactionCase):
         _counters, fetch = self._cron()
         self.assertEqual(fetch.call_args.args[-2], "B")
 
+    def test_hr_sync_company_code_on_employee_wins(self):
+        self.employee.legacy_sync_company_code = "aa"
+        _counters, fetch = self._cron()
+        self.assertEqual(fetch.call_args.args[-2], "AA")
+
+    def test_first_sync_stores_the_code_used(self):
+        self.employee.legacy_sync_company_code = False
+        self._cron()
+        self.assertEqual(self.employee.legacy_sync_company_code, "B")
+
     # -- eligibility ------------------------------------------------------
     def test_employees_without_a_code_are_not_eligible(self):
         self.Employee.create({"name": "No Code", "company_id": self.company.id})

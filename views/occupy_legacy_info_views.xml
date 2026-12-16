@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="occupy_wizard_form_view_legacy_info" model="ir.ui.view">
+        <field name="name">occupy.wizard.form.legacy.info</field>
+        <field name="model">occupy.wizard</field>
+        <field name="inherit_id" ref="rental_management.occupy_wizard_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='department_id']" position="after">
+                <field name="legacy_dept_code" invisible="not employee_id"/>
+                <field name="legacy_dept_name" invisible="not employee_id"/>
+                <field name="legacy_grade" invisible="not employee_id"/>
+                <field name="legacy_designation" invisible="not employee_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="occupy_details_form_view_legacy_info" model="ir.ui.view">
+        <field name="name">occupy.details.form.legacy.info</field>
+        <field name="model">occupy.details</field>
+        <field name="inherit_id" ref="rental_management.occupy_details_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='department_id']" position="after">
+                <field name="legacy_dept_code"/>
+                <field name="legacy_dept_name"/>
+                <field name="legacy_grade"/>
+                <field name="legacy_designation"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -18,6 +18,7 @@ import requests
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.fields import Domain
 
 _logger = logging.getLogger(__name__)
 
@@ -52,6 +53,16 @@ class HrEmployee(models.Model):
     # what the legacy system returned; the lookup key is the company's own
     # legacy_company_code plus employee_code.
     emp_company_code = fields.Char("Legacy Company Code", copy=False, index=True)
+    # Company code entered by the user and sent to the legacy HR API. When
+    # empty, the code of the employee's company (or portal company) is used.
+    legacy_sync_company_code = fields.Char(
+        "HR Sync Company Code",
+        copy=False,
+        index=True,
+        tracking=True,
+        help="Company code sent to the legacy HR API together with the employee "
+        "code. Leave empty to use the code of the employee's company.",
+    )
     emp_dept_code = fields.Char("Legacy Department Code", copy=False)
     emp_dept_name = fields.Char("Legacy Department", copy=False)
     location_code = fields.Char("Legacy Location Code", copy=False)
@@ -112,6 +123,12 @@ class HrEmployee(models.Model):
         """
         self.ensure_one()
         return (self.company_id.legacy_company_code or "").strip()
+
+    def _legacy_api_company_code(self):
+        """Code actually sent to the API: the employee's own HR Sync Company
+        Code first, otherwise the company-based code."""
+        self.ensure_one()
+        return (self.legacy_sync_company_code or "").strip().upper() or self._legacy_company_code()
 
     @api.model
     def _legacy_sync_domain(self):
@@ -229,9 +246,12 @@ class HrEmployee(models.Model):
     def _sync_one_legacy_employee(self, settings):
         """Refresh a single employee. Returns 'synced', 'not_found' or 'error'."""
         self.ensure_one()
-        company_code = self._legacy_company_code()
+        company_code = self._legacy_api_company_code()
         if not company_code:
-            return "error", _("No legacy company code for this employee's company.")
+            return "error", _(
+                "No company code to send to the legacy HR system. Fill in "
+                "'HR Sync Company Code' on the employee."
+            )
         try:
             record = self._fetch_legacy_employee(
                 settings, company_code, self.employee_code
@@ -245,6 +265,8 @@ class HrEmployee(models.Model):
                 company=company_code,
             )
         changes = self._legacy_changes(self._legacy_employee_values(record))
+        if not self.legacy_sync_company_code:
+            changes["legacy_sync_company_code"] = company_code
         if changes:
             self.write(changes)
         return "synced", False
@@ -326,6 +348,8 @@ class HrEmployee(models.Model):
             )
         if employee:
             changes = employee._legacy_changes(values)
+            if not employee.legacy_sync_company_code:
+                changes["legacy_sync_company_code"] = company_code
             if changes:
                 employee.write(changes)
         else:
@@ -345,6 +369,7 @@ class HrEmployee(models.Model):
                         values,
                         employee_code=employee_code,
                         company_id=company.id,
+                        legacy_sync_company_code=company_code,
                     )
                 )
             )
@@ -425,8 +450,12 @@ class HrEmployee(models.Model):
             return False
         # Oldest first, so a capped run works through everyone in rotation
         # instead of re-syncing the same head of the list every day.
-        employees = self.sudo().search(
+        domain = Domain.OR([
             self._legacy_sync_domain(),
+            [("employee_code", "!=", False), ("legacy_sync_company_code", "!=", False)],
+        ])
+        employees = self.sudo().search(
+            domain,
             order="legacy_sync_date ASC NULLS FIRST, id ASC",
             limit=settings["batch_limit"] or None,
         )
